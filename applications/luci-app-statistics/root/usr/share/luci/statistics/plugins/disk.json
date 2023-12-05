@@ -1,6 +1,6 @@
 {
 	"title": "Disk Usage",
-	"category": "general",
+	"category": "disks",
 	"legend": [
 		[],
 		["IgnoreSelected"],
