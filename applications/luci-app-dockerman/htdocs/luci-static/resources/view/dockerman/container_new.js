@@ -281,7 +281,7 @@ return dm2.dv.extend({
 
 		o = s.option(form.Value, 'network_aliases', _('Network Aliases'));
 		o.rmempty = true;
-		o.placeholder = 'database,db (CSV)';
+		o.placeholder = 'database,db (comma-separated)';
 		o.validate = not_with_a_docker_net;
 
 		o = s.option(form.DynamicList, 'link', _('Links with other containers'));
@@ -381,7 +381,7 @@ return dm2.dv.extend({
 				// Bind directory picker using ui.FileUpload
 				bindPicker = new ui.FileUpload(initialType === 'bind' ? initialSource : '', {
 					browser: false,
-					directory_select: true,
+					select: ['file', 'dir'],
 					directory_create: false,
 					enable_upload: false,
 					enable_remove: false,
