@@ -52,17 +52,48 @@ return baseclass.extend({
 		return section;
 	},
 
+	/**
+	 * Stable disk IDs from collectd's disk-id.sh (serial, WWN or PARTUUID),
+	 * which survive kernel renames (sda <-> sdb) on plug/unplug.
+	 * @returns {Promise<Array<{kname: string, id: string, kind: string}>>}
+	 *   kind is 'disk' or 'part'; empty if the map does not exist.
+	 */
+	loadDiskMap: async function() {
+		const str = await L.resolveDefault(fs.read('/var/run/collectd-diskids'), '');
+		return (str || '').split(/\n/)
+			.map(line => line.trim().split(/\s+/))
+			.filter(f => f.length >= 3)
+			.map(f => ({ kname: f[0], id: f[1], kind: f[2] }));
+	},
+
+	/** Whole disks: stable IDs, or kernel names if there is no ID map. */
 	loadDisks: async function() {
-    	return fs.list('/sys/block/').then(function(diskList) {
-    	    res = [];
-			for (var i = 0; i < diskList.length; i++) {
-				var diskName = diskList[i].name;
-				var m = diskName.match(/^(sd|hd|nvme|mmc|vd).*/) || diskName.match(/^cciss/);
-				if (m)
-					res.push(m[0]);
-			}
-			return res;
-		});
+		const map = await this.loadDiskMap();
+		if (map.length)
+			return map.filter(e => e.kind == 'disk').map(e => e.id).sort();
+
+		const diskList = await L.resolveDefault(fs.list('/sys/block/'), []);
+		return diskList.map(d => d.name)
+			.filter(n => /^(sd|hd|nvme|mmc|vd|cciss)/.test(n))
+			.sort();
+	},
+
+	/**
+	 * Display labels for disk IDs: "<id> (sdb)" for present disks,
+	 * "<id> (not present)" for configured but absent ones.
+	 * @returns {Promise<Object>} id -> label
+	 */
+	diskLabels: async function(ids) {
+		const map = await this.loadDiskMap();
+		const labels = {};
+		for (const id of ids) {
+			const e = map.find(e => e.id == id);
+			if (e)
+				labels[id] = '%s (%s)'.format(id, e.kname);
+			else
+				labels[id] = map.length ? _('%s (not present)').format(id) : id;
+		}
+		return labels;
 	},
 
 	selectedDisks: async function (sel_disks, reverted) {
@@ -70,11 +101,13 @@ return baseclass.extend({
 		sel_disks = sel_disks || [];
 
 		const selected = Array.isArray(sel_disks) ? sel_disks : [ sel_disks ];
+		const inverted = reverted && reverted != '0';
 
-		if (!reverted || (reverted == '0'))
+		// none selected: all disks are monitored
+		if (!inverted && selected.length)
 			return selected;
 
-		var allDisks = await loadDisks();
-		return allDisks.filter(function(d) {return selected.indexOf(d) === -1;}).sort();
+		const allDisks = await this.loadDisks();
+		return allDisks.filter(d => selected.indexOf(d) === -1);
 	}
 });

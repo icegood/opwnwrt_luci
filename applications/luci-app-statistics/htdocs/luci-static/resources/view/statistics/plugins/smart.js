@@ -12,6 +12,11 @@ function getLabels(keys) {
   }, {});
 }
 
+// disks are stable IDs (see disk-id.sh); label them with today's kernel name
+function getDiskLabels(ids) {
+	return pluginUtil.diskLabels(ids);
+}
+
 function selectedDisks(s, fromUI) {
 	var disks, ignore;
 	if (fromUI) {
@@ -62,7 +67,7 @@ return baseclass.extend({
 					continue;
 				}
 				uiElement.clearChoices();
-				uiElement.addChoices(sel_disks);
+				uiElement.addChoices(sel_disks, await getDiskLabels(sel_disks));
 			}
 		};
 
@@ -75,8 +80,13 @@ return baseclass.extend({
 		o.depends('enable', '1');
 		o.load = async function(section_id) {
 			const list = await pluginUtil.loadDisks();
+			// keep configured disks that are unplugged right now
+			for (const d of L.toArray(uci.get('luci_statistics', section_id, this.option)))
+				if (list.indexOf(d) === -1)
+					list.push(d);
+			const labels = await getDiskLabels(list);
 			this.keylist = list;
-			this.vallist = getLabels(list);
+			this.vallist = list.map(d => labels[d]);
 			return this.super('load', [section_id]);
 		};
 		o.onchange = refreshChildren;
@@ -106,8 +116,9 @@ return baseclass.extend({
 		o.optional = false;
 		o.load = async function(section_id) {
 			const disks = await selectedDisks(s, false);
+			const labels = await getDiskLabels(disks);
 			this.keylist = disks;
-			this.vallist = getLabels(disks);
+			this.vallist = disks.map(d => labels[d]);
 			return this.super('load', [section_id]);
 		};
 

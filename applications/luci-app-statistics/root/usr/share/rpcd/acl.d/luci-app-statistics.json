@@ -22,6 +22,7 @@
 				"/usr/share/luci/statistics/plugins": [ "list" ],
 				"/usr/share/luci/statistics/plugins/*.json": [ "read" ],
 				"/var/run": [ "list" ],
+				"/var/run/collectd-diskids": [ "read" ],
 				"/www/luci-static/resources/statistics/rrdtool/definitions": [ "list" ]
 			},
 			"ubus": {
