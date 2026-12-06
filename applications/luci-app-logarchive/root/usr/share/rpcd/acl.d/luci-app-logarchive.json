@@ -1,0 +1,18 @@
+{
+	"luci-app-logarchive": {
+		"description": "Grant access to configured log files (Previous Logs)",
+		"read": {
+			"cgi-io": [ "exec" ],
+			"file": {
+				"/usr/libexec/luci-logarchive *": [ "exec" ]
+			},
+			"ubus": {
+				"file": [ "exec" ]
+			},
+			"uci": [ "luci_logarchive" ]
+		},
+		"write": {
+			"uci": [ "luci_logarchive" ]
+		}
+	}
+}

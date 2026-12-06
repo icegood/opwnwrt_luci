@@ -1,0 +1,12 @@
+# Extra log files and filter presets for Status > System Log > Previous Logs.
+# The main log (system.@system[0].log_file and its .old) is always listed.
+#
+# config source
+#	option name 'Previous boots'
+#	option path '/mnt/sdcard/logs/system-until-*.log.gz'	# file or shell glob, .gz ok
+#	option enabled '1'
+#
+# config filter
+#	option name 'Errors'
+#	option regex 'err|fail|warn'	# grep -iE
+#	option enabled '1'
