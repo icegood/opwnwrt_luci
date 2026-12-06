@@ -5,13 +5,23 @@
 
 'use strict';
 'require baseclass';
+'require statistics.pluginUtil as pluginUtil';
 
 return baseclass.extend({
 	title: _('Disk Usage'),
 
-	rrdargs(graph, host, plugin, plugin_instance, dtype) {
+	/* "data2 (/mnt/data2, sdd1)": partition ID with mount point and kernel name */
+	instanceTitles(instances) {
+		this._labels = pluginUtil.partitionLabels(instances);
+		return this._labels;
+	},
+
+	async rrdargs(graph, host, plugin, plugin_instance, dtype) {
+		const labels = await (this._labels || pluginUtil.partitionLabels([ plugin_instance ]));
+		const name = labels[plugin_instance] || plugin_instance;
+
 		return [{
-			title: "%H: Disk I/O operations on %pi",
+			title: "%H: Disk I/O operations on " + name,
 			vlabel: "Operations/s",
 			number_format: "%5.1lf%sOp/s",
 
@@ -36,7 +46,7 @@ return baseclass.extend({
 				}
 			}
 		}, {
-			title: "%H: Disk I/O bandwidth on %pi",
+			title: "%H: Disk I/O bandwidth on " + name,
 			vlabel: "Bytes/s",
 			number_format: "%5.1lf%sB/s",
 

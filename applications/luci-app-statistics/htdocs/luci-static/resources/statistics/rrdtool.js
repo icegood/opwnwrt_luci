@@ -273,6 +273,17 @@ return baseclass.extend({
 		return (def ? def.title : null) || pluginName;
 	},
 
+	/* optional per-plugin display titles for plugin instances:
+	 * a definition may provide instanceTitles(instances) -> {instance: title} */
+	instanceTitles(pluginName, pluginInstances) {
+		const def = graphdefs[pluginName];
+
+		if (!def || typeof(def.instanceTitles) != 'function')
+			return Promise.resolve({});
+
+		return Promise.resolve(def.instanceTitles(pluginInstances)).catch(function() { return {}; });
+	},
+
 	hasDefinition(pluginName) {
 		return (graphdefs[pluginName] != null);
 	},

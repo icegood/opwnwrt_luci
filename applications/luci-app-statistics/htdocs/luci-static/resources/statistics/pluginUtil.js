@@ -96,6 +96,65 @@ return baseclass.extend({
 		return labels;
 	},
 
+	/**
+	 * Display labels for partition IDs (disk plugin instances) with their
+	 * mount point and kernel name: "data2 (/mnt/data2, sdd1)",
+	 * "swap (swap, sda4)", "<id> (sdb1)" if not mounted,
+	 * "<id> (not present)" if absent.
+	 * @returns {Promise<Object>} id -> label
+	 */
+	partitionLabels: async function(ids) {
+		const [ map, parts, minfo, swaps ] = await Promise.all([
+			this.loadDiskMap(),
+			L.resolveDefault(fs.read('/proc/partitions'), ''),
+			L.resolveDefault(fs.read('/proc/self/mountinfo'), ''),
+			L.resolveDefault(fs.read('/proc/swaps'), '')
+		]);
+
+		const devOf = {};	/* kernel name -> "major:minor" */
+		for (const line of (parts || '').split(/\n/)) {
+			const f = line.trim().split(/\s+/);
+			if (f.length == 4 && /^[0-9]+$/.test(f[0]))
+				devOf[f[3]] = f[0] + ':' + f[1];
+		}
+
+		/* "major:minor" -> shortest mount point of the whole filesystem
+		 * (bind mounts of subdirectories are skipped) */
+		const mountOf = {};
+		for (const line of (minfo || '').split(/\n/)) {
+			const f = line.split(' ');
+			if (f.length < 5 || f[3] != '/')
+				continue;
+			const mp = f[4].replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8)));
+			if (mountOf[f[2]] == null || mp.length < mountOf[f[2]].length)
+				mountOf[f[2]] = mp;
+		}
+
+		const swapOn = {};
+		for (const line of (swaps || '').split(/\n/).slice(1)) {
+			const dev = line.split(/\s+/)[0];
+			if (dev)
+				swapOn[dev.replace(/^\/dev\//, '')] = true;
+		}
+
+		const labels = {};
+		for (const id of ids) {
+			const e = map.find(e => e.id == id) || map.find(e => e.kname == id) ||
+				(!map.length && devOf[id] ? { kname: id } : null);
+
+			if (!e) {
+				labels[id] = map.length ? _('%s (not present)').format(id) : id;
+				continue;
+			}
+
+			const where = mountOf[devOf[e.kname]] || (swapOn[e.kname] ? _('swap') : null);
+			labels[id] = (id == e.kname)
+				? (where ? '%s (%s)'.format(id, where) : id)
+				: (where ? '%s (%s, %s)'.format(id, where, e.kname) : '%s (%s)'.format(id, e.kname));
+		}
+		return labels;
+	},
+
 	selectedDisks: async function (sel_disks, reverted) {
 		// unlike for children section of attributes, for general works simply via s.section:
 		sel_disks = sel_disks || [];

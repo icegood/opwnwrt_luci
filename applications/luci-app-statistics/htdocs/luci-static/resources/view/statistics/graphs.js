@@ -31,11 +31,12 @@ return view.extend({
 			])
 		]);
 
+		rrdtool.instanceTitles(plugin, plugin_instances).then(function(titles) {
 		for (let i = 0; i < plugin_instances.length; i++) {
 			if (rrdtool.hasInstanceDetails(host.value, plugin, plugin_instances[i])) {
 				render_instances.push([
 					plugin_instances[i],
-					plugin_instances[i] ? '%s: %s'.format(rrdtool.pluginTitle(plugin), plugin_instances[i]) : rrdtool.pluginTitle(plugin)
+					plugin_instances[i] ? '%s: %s'.format(rrdtool.pluginTitle(plugin), titles[plugin_instances[i]] || plugin_instances[i]) : rrdtool.pluginTitle(plugin)
 				]);
 			}
 		}
@@ -47,7 +48,7 @@ return view.extend({
 			]);
 		}
 
-		Promise.all(render_instances.map(function(instance) {
+		return Promise.all(render_instances.map(function(instance) {
 			if (instance[0] == '-') {
 				const tasks = [];
 
@@ -87,6 +88,7 @@ return view.extend({
 				ui.tabs.initTabGroup(container.lastElementChild.childNodes);
 			else
 				activeInstance = plugin_instances.join('|');
+		});
 		});
 	},
 
