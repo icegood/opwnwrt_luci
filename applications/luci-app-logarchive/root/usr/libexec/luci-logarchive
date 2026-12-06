@@ -1,7 +1,9 @@
 #!/bin/sh
 # Helper for LuCI "Status > System Log > Previous Logs".
-#   list                        -> path<TAB>label<TAB>size
+#   list                        -> path<TAB>label<TAB>size<TAB>group
 #   show <path|ALL> <lines> [re] -> last <lines> lines (optionally grep -iE re)
+#                                  path: a listed file or any other regular
+#                                  file picked in the file browser
 # Sources: the main log (uci system.@system[0].log_file, + its .old rotation)
 # plus enabled 'source' sections of /etc/config/luci_logarchive
 # (option name, option path = file or shell glob, option enabled).
@@ -10,9 +12,9 @@
 
 MAXLINES=50000
 
-emit() { # path label
+emit() { # path label group
 	[ -f "$1" ] || return 0
-	printf '%s\t%s\t%s\n' "$1" "$2" "$(ls -lL "$1" 2>/dev/null | awk '{print $5}')"
+	printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(ls -lL "$1" 2>/dev/null | awk '{print $5}')" "$3"
 }
 
 add_source() {
@@ -24,7 +26,7 @@ add_source() {
 	case "$path" in /*) ;; *) return 0 ;; esac
 	n=$(ls -1d $path 2>/dev/null | wc -l)
 	ls -1d $path 2>/dev/null | sort -r | while read -r f; do
-		if [ "$n" -gt 1 ]; then emit "$f" "$name: ${f##*/}"; else emit "$f" "$name"; fi
+		if [ "$n" -gt 1 ]; then emit "$f" "$name: ${f##*/}" "$name"; else emit "$f" "$name" "$name"; fi
 	done
 }
 
@@ -32,8 +34,8 @@ do_list() {
 	local main
 	main="$(uci_get system @system[0] log_file "")"
 	if [ -n "$main" ]; then
-		emit "$main" "Main log (${main##*/})"
-		emit "$main.old" "Main log, rotated (${main##*/}.old)"
+		emit "$main" "Main log (${main##*/})" "Main log"
+		emit "$main.old" "Main log, rotated (${main##*/}.old)" "Main log"
 	fi
 	config_load luci_logarchive 2>/dev/null
 	config_foreach add_source source
@@ -62,7 +64,8 @@ do_show() {
 		done | tail -n "$n"
 		return 0
 	fi
-	do_list | cut -f1 | grep -qxF -- "$id" || { echo "not a configured log: $id" >&2; exit 2; }
+	case "$id" in /*) ;; *) echo "absolute path required: $id" >&2; exit 2 ;; esac
+	[ -f "$id" ] && [ -r "$id" ] || { echo "not a readable file: $id" >&2; exit 2; }
 	cat_file "$id" | filter | tail -n "$n"
 }
 
