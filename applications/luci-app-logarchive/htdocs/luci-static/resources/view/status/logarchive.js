@@ -33,7 +33,7 @@ return view.extend({
 			}));
 
 		m = new form.Map('luci_logarchive', null,
-			_('The main log (System > System > Logging > Write system log to file) and its .old rotation are always listed. Add any other file here; a path may be a shell glob, e.g. /mnt/sdcard/logs/system/system-until-*.log.gz (each match becomes an entry, newest name first; .gz is decompressed). Save & Apply, then the lists below refresh.'));
+			_('The main log (System > System > Logging > Write system log to file) and its .old rotation are always listed. Add any other file here: type it, or Browse… for a file (or a folder, which becomes the glob folder/*); a path may be a shell glob, e.g. /mnt/sdcard/logs/system/system-until-*.log.gz (each match becomes an entry, newest name first; .gz is decompressed). Save & Apply, then the lists below refresh.'));
 		sec = m.section(form.GridSection, 'source', _('Additional log files'));
 		sec.addremove = true;
 		sec.anonymous = true;
@@ -50,6 +50,37 @@ return view.extend({
 		o.rmempty = false;
 		o.placeholder = '/mnt/sdcard/logs/system/system-until-*.log.gz';
 		o.validate = function(id, v) { return (!v || v.charAt(0) == '/') ? true : _('Absolute path required'); };
+		/* text field (type a path or glob) plus a file browser that fills it in */
+		o.renderWidget = function(section_id, option_index, cfgvalue) {
+			var field = form.Value.prototype.renderWidget.apply(this, arguments),
+			    input = field.querySelector('input'),
+			    slot = E('span', { 'style': 'margin-left:.5em' }),
+			    cur = (cfgvalue || '').replace(/\/[^\/]*$/, '');
+
+			new ui.FileUpload(null, {
+				root_directory: '/',
+				initial_directory: (cur.charAt(0) == '/' && cur.indexOf('*') < 0) ? cur : '/mnt/sdcard/logs',
+				select: [ 'file', 'dir' ],
+				show_hidden: true,
+				enable_upload: false,
+				enable_remove: false,
+				enable_download: false
+			}).render().then(function(el) {
+				var btn = el.querySelector('.open-file-browser');
+				if (btn) btn.textContent = _('Browse…');
+				el.addEventListener('cbi-fileupload-select', function(ev) {
+					/* a file as is; a folder becomes the glob <folder>/* to narrow by hand */
+					input.value = (ev.detail.type == 'directory')
+						? ev.detail.path.replace(/\/+$/, '') + '/*' : ev.detail.path;
+					input.dispatchEvent(new Event('change', { bubbles: true }));
+					input.dispatchEvent(new Event('blur'));
+					if (btn) btn.textContent = _('Browse…');
+				});
+				slot.appendChild(el);
+			});
+
+			return E('div', { 'style': 'display:flex; align-items:flex-start; flex-wrap:wrap' }, [ field, slot ]);
+		};
 
 		sec = m.section(form.GridSection, 'filter', _('Filter presets'),
 			_('Named regular expressions offered in the filter dropdown (grep -iE, case-insensitive).'));
